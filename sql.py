@@ -55,12 +55,29 @@ def updateData_IMG(data):
 		messagebox.showerror("Update error", f"{e}")
 
 def updateData(data):
+	# print(data.head())
+	# data= [title, title_link, autor, autor_link, stars, allRating, readers, reviews,category, desc, 1]
 
 	try:
 		conn = sqlite3.connect('books.db')
 		# CREATE CURSOR
 		c = conn.cursor()
-		c.execute("UPDATE books SET IMG_link=?,Kategoria=?,Opis=?, Ocena=?,Głosy=?, Czytelnicy=?,Link=?,Autor_Link=?, Bool=? where Autor=? AND Tytuł=?", (data))
+		c.execute("""
+			UPDATE books
+			SET Tytuł=?,
+				Link=?,
+				Autor=?,
+				Autor_Link=?,
+				Ocena=?,
+				Głosy=?,
+				Czytelnicy=?,
+				Opinie=?,
+				Kategoria=?,
+				Opis=?,
+				Bool=?
+			WHERE Autor=? AND Tytuł=?
+		""", data)
+		
 		conn.commit()
 		conn.close()
 	except Exception as e:
@@ -68,7 +85,7 @@ def updateData(data):
 		messagebox.showerror("Update error", f"{e}")
 
 
-
+#
 def make_new_DB():
 	conn = sqlite3.connect('books.db')
 	c = conn.cursor()
@@ -83,6 +100,7 @@ def make_new_DB():
     Czytelnicy INTEGER DEFAULT '',
     Ocena REAL DEFAULT '',
     Głosy INTEGER DEFAULT '',
+	Opinie INTEGER DEFAULT '',
     Link TEXT DEFAULT '',
     Autor_link TEXT DEFAULT '',
     Bool INTEGER DEFAULT 0,
@@ -98,11 +116,14 @@ def add_to_DB(df):
 	c = conn.cursor()
 
 	try:
-		for index, row in df.iterrows():
+		for row in df.itertuples(index=False):
 			c.execute("INSERT OR IGNORE INTO books (Autor, Tytuł, Wydawnictwo, Rok_wydania) VALUES (?,?,?,?)",
 					  (row[0], row[1],row[2],row[3]))
 	except Exception as e:
-		messagebox.showerror("Error", str(e))
+		print("ERROR:", e)
+
+
+		messagebox.showerror("Error in adding data to database", str(e))
 	else:
 		books=c.execute("select COUNT(*) FROM books").fetchone()[0]
 
@@ -110,19 +131,35 @@ def add_to_DB(df):
 	conn.commit()
 	conn.close()
 
+# Here we are going to define the function to add books from exel filre to the database
+
 def addData():
+	def _check_columns(cols):
+		expected = ["Autor", "Tytuł", "Wydawnictwo", "Rok wydania"]
+		if list(cols) != expected:
+			messagebox.showerror(
+				"Error",
+				"File is invalid, Check for columns names: Autor, Tytuł, Wydawnictwo, Rok wydania"
+			)
+			raise ValueError("Invalid columns")
 	filename = fd.askopenfilename(
 		title='Select a file',
 		filetypes=(('xlsx files', '*.xlsx'), ('All files', '*.*')))
 	if filename:
 		try:
-			df = pd.read_excel(filename,header=[0])
+			# add with out index
+			df = pd.read_excel(filename)
+			_check_columns(df.columns)
+
+			# Here we are going to add the data to the database
 			add_to_DB(df)
 			print(df)
 		except ValueError:
 			messagebox.showerror("Error",'File is invalid')
 		except FileNotFoundError:
 			messagebox.showerror(text="File Not Found")
+
+
 
 
 
@@ -139,7 +176,7 @@ def drop():
 			make_new_DB()
 
 		except Exception as e:
-			messagebox.showerror("Error", str(e))
+			messagebox.showerror("Error in dropping table", str(e))
 		conn.commit()
 		conn.close()
 	else:
